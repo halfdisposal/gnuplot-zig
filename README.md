@@ -5,9 +5,12 @@
 
 > [!WARNING]
 > Only 2D line, bar and scatter plots are currently implemented, and the API may change as Zig 0.18 evolves.
-> Image Showing Is Supported
-> Vectors as argument are supported (only f64 typed)
-> Couldn't figure out how to pass the vectors as references to the functions
+> 
+> Image Showing Is Supported.
+>
+> Vectors as argument are supported (only f64 typed).
+>
+> Couldn't figure out how to pass the vectors as references to the functions.
 
 
 
