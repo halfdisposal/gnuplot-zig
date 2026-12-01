@@ -2,66 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 const Utils = @import("utils.zig");
 
-fn is_string(comptime T: type) bool {
-    return switch (@typeInfo(T)) {
-        .pointer => |ptr| switch (ptr.size) {
-            .slice => ptr.child == u8,
-            .one => switch (@typeInfo(ptr.child)) {
-                .array => |arr| arr.child == u8,
-                else => false,
-            },
-            else => false,
-        },
-        .array => |arr| arr.child == u8,
-        else => false,
-    };
-}
 
-fn check_type(data: anytype) bool {
-    // std.debug.print("Data Info: {}\n", .{@typeInfo(@TypeOf(data))});
-    const is_valid: bool = switch (@typeInfo(@TypeOf(data))) {
-        .array => |arr| scan: {
-            if (arr.len == 0) {
-                break :scan false;
-            }
-            // std.debug.print("Array Child: {}\n", .{@typeInfo(arr.child)});
-            switch (@typeInfo(arr.child)) {
-                .int => break :scan true,
-                .float => break :scan true,
-                else => break :scan false,
-            }
-        },
-        .pointer => |ptr| switch (ptr.size) {
-            .slice => scan: {
-                // std.debug.print("Ptr Size: {}\n", .{@typeInfo(@TypeOf(ptr.size))});
-                // std.debug.print("Ptr Slice: {}\n", .{@typeInfo(ptr.child)});
-                switch (@typeInfo(ptr.child)) {
-                    .int => break :scan true,
-                    .float => break :scan true,
-                    else => break :scan false,
-                }
-            },
-            .one => switch (@typeInfo(ptr.child)) {
-                .array => |arr| scan: {
-                    if (arr.len == 0) {
-                        break :scan false;
-                    }
-                    // std.debug.print("Ptr Child: {}\n", .{@typeInfo(ptr.child)});
-                    // std.debug.print("Ptr One: {}\n", .{@typeInfo(arr.child)});
-                    switch (@typeInfo(arr.child)) {
-                        .int => break :scan true,
-                        .float => break :scan true,
-                        else => break :scan false,
-                    }
-                },
-                else => false,
-            },
-            else => false,
-        },
-        else => false,
-    };
-    return is_valid;
-}
 const FileTerm = struct {
     ext: []const u8,
     term: []const u8,
@@ -141,7 +82,7 @@ pub const Figure = struct {
         const x = if (comptime Utils.check_vector(@TypeOf(x_))) try Utils.VectorToArray(x_) else x_;
         const y = if (comptime Utils.check_vector(@TypeOf(y_))) try Utils.VectorToArray(y_) else y_;
 
-        if (!check_type(x) | !check_type(y)) {
+        if (!Utils.check_type(x) | !Utils.check_type(y)) {
             return error.GnuplotMismatchDataType;
         }
         if (x.len != y.len) return error.LengthMismatch;
@@ -170,6 +111,25 @@ pub const Figure = struct {
         self.series_count += 1;
     }
 
+    pub fn plotFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize, header: bool, delimiter: []const u8, option: PlotOptions) !void {
+        const a = self.allocator;
+        try self.options.print(a, "set datafile separator '{s}'\n", .{delimiter});
+        const skip = if (header) "every ::1" else "";
+
+        const style = if (option.points) "linespoints" else "lines";
+        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+        try self.clauses.print(a, "'{s}' {s} using {d}:{d} with {s} lw {d} dt {d}", .{ path, skip, x_index, y_index, style, option.linewidth, option.linetype });
+        if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+        if (option.points) try self.clauses.print(a, " pt {d} ps {d} pointinterval {d}", .{ option.pointstyle, option.pointsize, option.pointinterval });
+        if (option.pointnumber > 0) try self.clauses.print(a, " pointnumber {d}", .{option.pointnumber});
+        if (option.label) |l| {
+            try self.clauses.print(a, " title '{s}'", .{l});
+        } else {
+            try self.clauses.appendSlice(a, " notitle");
+        }
+        self.series_count += 1;
+    }
+
     pub const BarOptions = struct {
         boxwidth: f64 = 0.5,
         alpha: f64 = 0.5,
@@ -181,7 +141,7 @@ pub const Figure = struct {
 
     pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
         const data = if (comptime Utils.check_vector(@TypeOf(data_))) try Utils.VectorToArray(data_) else data_;
-        if (!check_type(data)) {
+        if (!Utils.check_type(data)) {
             return error.GnuplotMismatchDataType;
         }
 
@@ -221,6 +181,38 @@ pub const Figure = struct {
 
         self.series_count += 1;
     }
+    pub fn barFile(self: *Figure, path: []const u8, data_index: usize, header: bool, delimiter: []const u8, option: BarOptions) !void {
+        const a = self.allocator;
+        try self.options.print(a, "set datafile separator '{s}'\n", .{delimiter});
+        const skip = if (header) "every ::1" else "";
+
+        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+        try self.clauses.print(a, "'{s}' {s} using {d} with boxes", .{path, skip, data_index});
+        if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+        if (option.label) |l| {
+            try self.clauses.print(a, " title '{s}'", .{l});
+        } else {
+            try self.clauses.appendSlice(a, " notitle");
+        }
+        if (option.ticks) |ticks| {
+            try self.options.appendSlice(a, "set xtics(");
+            for (1..(ticks.len + 1), ticks) |i, t| {
+                try self.options.print(a, "'{s}' {d}", .{ t, i });
+                if (i != ticks.len) try self.options.appendSlice(a, ",");
+            }
+            try self.options.appendSlice(a, ")\n");
+        }
+        try self.options.appendSlice(a, "set style data boxes\n");
+        try self.options.print(a, "set boxwidth {d}\n", .{option.boxwidth});
+        try self.options.print(a, "set style fill solid {d} ", .{option.alpha});
+        if (option.border) {
+            try self.options.appendSlice(a, "border\n");
+        } else {
+            try self.options.appendSlice(a, "\n");
+        }
+
+        self.series_count += 1;
+    }
 
     pub const ScatterOptions = struct {
         label: ?[]const u8 = null,
@@ -232,7 +224,7 @@ pub const Figure = struct {
         const x = if (comptime Utils.check_vector(@TypeOf(x_))) try Utils.VectorToArray(x_) else x_;
         const y = if (comptime Utils.check_vector(@TypeOf(y_))) try Utils.VectorToArray(y_) else y_;
 
-        if (!check_type(x) | !check_type(y)) {
+        if (!Utils.check_type(x) | !Utils.check_type(y)) {
             return error.GnuplotMismatchDataType;
         }
         if (x.len != y.len) return error.LengthMismatch;
@@ -256,6 +248,21 @@ pub const Figure = struct {
         }
         self.series_count += 1;
     }
+    pub fn scatterFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize, header: bool, delimiter: []const u8, option: ScatterOptions) !void {
+        const a = self.allocator;
+    
+        try self.options.print(a, "set datafile separator '{s}'\n", .{delimiter});
+        const skip = if (header) "every ::1" else "";
+        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+        try self.clauses.print(a, "'{s}' {s} using {d}:{d} with points ps {d} pt {d}", .{ path, skip, x_index, y_index, option.pointsize, option.pointtype });
+        if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+        if (option.label) |l| {
+            try self.clauses.print(a, " title '{s}'", .{l});
+        } else {
+            try self.clauses.appendSlice(a, " notitle");
+        }
+        self.series_count += 1;
+    }
 
     pub const ImageConfig = struct {
         rgbformulae: [3]u32 = [_]u32{ 33, 13, 10 },
@@ -267,7 +274,7 @@ pub const Figure = struct {
         const image = if (comptime Utils.check_vector(@TypeOf(image_))) try Utils.VectorToArray(image_) else image_;
 
         var ext: ?[]const u8 = null;
-        if (comptime is_string(@TypeOf(image))) {
+        if (comptime Utils.is_string(@TypeOf(image))) {
             const file = fileTerm(image) catch FileTerm{ .ext = "null", .inches = false, .term = "null" };
             ext = file.ext;
             if (std.mem.eql(u8, ext.?, "null")) {
@@ -291,7 +298,7 @@ pub const Figure = struct {
                 try self.clauses.appendSlice(a, " notitle");
             }
         } else {
-            if (!check_type(image)) {
+            if (!Utils.check_type(image)) {
                 return error.MismatchImageDataType;
             }
             const id = self.series_count;
@@ -335,6 +342,7 @@ pub const Figure = struct {
             self.series_count += 1;
         }
     }
+
 
     const LabelOptions = struct {
         font: []const u8 = "Sans",
