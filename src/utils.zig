@@ -1,6 +1,68 @@
 const std = @import("std");
 
-fn check_float(comptime T: type) bool {
+pub fn is_string(comptime T: type) bool {
+    return switch (@typeInfo(T)) {
+        .pointer => |ptr| switch (ptr.size) {
+            .slice => ptr.child == u8,
+            .one => switch (@typeInfo(ptr.child)) {
+                .array => |arr| arr.child == u8,
+                else => false,
+            },
+            else => false,
+        },
+        .array => |arr| arr.child == u8,
+        else => false,
+    };
+}
+
+pub fn check_type(data: anytype) bool {
+    // std.debug.print("Data Info: {}\n", .{@typeInfo(@TypeOf(data))});
+    const is_valid: bool = switch (@typeInfo(@TypeOf(data))) {
+        .array => |arr| scan: {
+            if (arr.len == 0) {
+                break :scan false;
+            }
+            // std.debug.print("Array Child: {}\n", .{@typeInfo(arr.child)});
+            switch (@typeInfo(arr.child)) {
+                .int => break :scan true,
+                .float => break :scan true,
+                else => break :scan false,
+            }
+        },
+        .pointer => |ptr| switch (ptr.size) {
+            .slice => scan: {
+                // std.debug.print("Ptr Size: {}\n", .{@typeInfo(@TypeOf(ptr.size))});
+                // std.debug.print("Ptr Slice: {}\n", .{@typeInfo(ptr.child)});
+                switch (@typeInfo(ptr.child)) {
+                    .int => break :scan true,
+                    .float => break :scan true,
+                    else => break :scan false,
+                }
+            },
+            .one => switch (@typeInfo(ptr.child)) {
+                .array => |arr| scan: {
+                    if (arr.len == 0) {
+                        break :scan false;
+                    }
+                    // std.debug.print("Ptr Child: {}\n", .{@typeInfo(ptr.child)});
+                    // std.debug.print("Ptr One: {}\n", .{@typeInfo(arr.child)});
+                    switch (@typeInfo(arr.child)) {
+                        .int => break :scan true,
+                        .float => break :scan true,
+                        else => break :scan false,
+                    }
+                },
+                else => false,
+            },
+            else => false,
+        },
+        else => false,
+    };
+    return is_valid;
+}
+
+
+pub fn check_float(comptime T: type) bool {
     // std.debug.print("Info: {}\n", .{@typeInfo(T)});
     return switch (@typeInfo(T)) {
         .comptime_float => true,
@@ -16,7 +78,7 @@ fn check_float(comptime T: type) bool {
         else => false,
     };
 }
-fn check_int(comptime T: type) bool {
+pub fn check_int(comptime T: type) bool {
     // std.debug.print("Info: {}\n", .{@typeInfo(T)});
     return switch (@typeInfo(T)) {
         .comptime_int => true,
