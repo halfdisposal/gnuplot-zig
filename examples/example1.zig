@@ -19,11 +19,23 @@ pub fn main(init: std.process.Init) !void {
     try fig.grid();
     try fig.xlim(0.0, 6.0);
     try fig.ylim(1.0, 9.0);
-    try fig.xlabel("x", .{.font = "FiraCode nerd Font,12", .color = "#000040"});
+    try fig.xlabel("x labeling with font", .{.font = "FiraCode Nerd Font Mono", .color = "#0000ff"});
     try fig.ylabel("y", .{.fontsize = 12, .offset_x = 1, .offset_y = 1});
-    try fig.plot(&x, &y1, .{ .color = "#4000ff", .label = "Line Plot", .linetype = 3, .linewidth = 3});
+    try fig.plot(&x, &y1, .{ 
+        .color = "#4000ff", 
+        .label = "Line Plot", 
+        .linetype = 3, 
+        .linewidth = 3
+    });
     try fig.plot(&x, &y2, .{
-        .color = "#ff0040", .label = "Line Plot", .linetype = 2, .linewidth = 3, .points = true, .pointsize = 1, .pointstyle = 7, .pointinterval = 1
+        .color = "#ff0040", 
+        .label = "Line Plot", 
+        .linetype = 2, 
+        .linewidth = 3, 
+        .points = true, 
+        .pointsize = 1, 
+        .pointstyle = 7, 
+        .pointinterval = 1,
     });
     try fig.show();
 
