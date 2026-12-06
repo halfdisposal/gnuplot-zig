@@ -10,6 +10,7 @@
 > This is a highly personalized project and is in its early development stage. 
 > Thus it is likely to be very unoptimized. 
 > Although the API may not likely change much (mainly from introducing new options and plot types), the backend process calls may to make it more optimized.
+> The package is currently going breaking changes. Please refer to commit `#d096a21` for the last stable version.
 
 ---
 

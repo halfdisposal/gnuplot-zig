@@ -30,6 +30,7 @@ ymax_val: ?f64 = null,
 
 title_str: ?[]const u8 = null,
 axis_str: ?[]const u8 = null,
+datafile_sep: []const u8 = " ",
 
 xreverse_val: bool = false,
 yreverse_val: bool = false,
@@ -93,8 +94,8 @@ pub fn deinit(self: *Figure) void {
     self.clauses.deinit(self.allocator);
     
     // Dynamic Options
-    self.allocator.free(self.xlabel_str.?);
-    self.allocator.free(self.ylabel_str.?);
+    if (self.xlabel_str) |xlab| self.allocator.free(xlab);
+    if (self.ylabel_str) |ylab| self.allocator.free(ylab);
     self.* = undefined;
 }
 
@@ -136,6 +137,7 @@ pub fn build(self: *const Figure, output: Output) ![]u8 {
     }
 
     // Options
+    try out.print(a, "set datafile separator '{s}'\n", .{self.datafile_sep});
     if (self.xlabel_str) |xlab| {
         try out.appendSlice(a, xlab);
     }
@@ -411,6 +413,46 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
     self.series_count += 1;
 }
 
+/// Line Plotting from File
+/// @param path: file path for data (supports gnuplot supported files)
+/// @param x_index: x index (x column for plotting)
+/// @param y_index: y index (y column for plotting)
+/// @param header: to ignore the header
+/// @param delimeter: delimiter used to seperate data points
+/// @param option: .{
+///     label: plot label ([]const u8 | null) [null]
+///     color: plot color ([]const u8 | null) [null] (eg: #0000ffef)
+///     linewidth: plot line width [1.0]
+///     linetype: plot line type [1]
+///     points: plot points with lines [false]
+///     pointsize: points size [1.5]
+///     pointstyle: points style [7]
+///     pointinterval: data intervals for plotting points [2.0]
+///     pointnumber: number of points to plot [-1.0 (automatic)]
+/// }
+/// @returns error|void
+pub fn plotFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize, header: bool, delimiter: []const u8, option: PlotOptions) !void {
+    const a = self.allocator;
+    self.datafile_sep = delimiter;
+    const skip = if (header) "every ::1" else "";
+
+    const style = if (option.points) "linespoints" else "lines";
+    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    try self.clauses.print(
+        a, 
+        "'{s}' {s} using {d}:{d} with {s} lw {d} dt {d}", 
+        .{ path, skip, x_index, y_index, style, option.linewidth, option.linetype }
+    );
+    if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+    if (option.points) try self.clauses.print(a, " pt {d} ps {d} pointinterval {d}", .{ option.pointstyle, option.pointsize, option.pointinterval });
+    if (option.pointnumber > 0) try self.clauses.print(a, " pointnumber {d}", .{option.pointnumber});
+    if (option.label) |l| {
+        try self.clauses.print(a, " title '{s}'", .{l});
+    } else {
+        try self.clauses.appendSlice(a, " notitle");
+    }
+    self.series_count += 1;
+}
 
 
 
