@@ -17,13 +17,13 @@ pub fn main(init: std.process.Init) !void {
     const s = @sin(x);
     const c = @cos(x);
 
-    try fig.grid();
-    try fig.xlim(0.0, 6.0);
-    try fig.ylim(-1.1, 1.1);
-    try fig.xlabel("{/Symbol q}", .{.font = "FiraCode Nerd Font Mono", .color = "#191621", .fontsize = 12});
-    try fig.ylabel("y", .{.font = "FiraCode Nerd Font Mono", .color = "#191621", .fontsize = 12});
-    try fig.grid();
-    try fig.title("sin({/Symbol q}) cos({/Symbol q})");
+    fig.grid();
+    fig.xlim(0.0, 6.0);
+    fig.ylim(-1.1, 1.1);
+    fig.xlabel("{/Symbol q}", .{.font = "FiraCode Nerd Font Mono", .color = "#191621", .fontsize = 12});
+    fig.ylabel("y", .{.font = "FiraCode Nerd Font Mono", .color = "#191621", .fontsize = 12});
+    fig.grid();
+    fig.title("sin({/Symbol q}) cos({/Symbol q})");
 
     try fig.scatter(x, s, .{.label = "Sin"});
     try fig.plot(x, c, .{.label = "Cos", .linewidth = 2.0});

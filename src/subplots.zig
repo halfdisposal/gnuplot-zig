@@ -20,12 +20,10 @@ gnuplot: []const u8,
 font: ?[]const u8,
 enhanced: bool,
 
-title_str: ?[]const u8 = null,
 
 subplot_title: ?[]const u8 = null,
 rows: usize = 0,
 cols: usize = 0,
-subplot_tag: bool = false,
 
 // Dynamic Fields
 subplots: std.ArrayList(Figure) = .empty,
@@ -157,7 +155,10 @@ fn build(self: *Subplot, output: Output) ![]u8 {
     }
 
     for (self.subplots.items) |*plot| {
-        if (plot.clauses.items.len == 0) continue;
+        if (plot.clauses.items.len == 0) {
+            try out.appendSlice(a, "set multiplot next\n");
+            continue;
+        }
         const body = try plot.buildBody();
         defer a.free(body);
         try out.appendSlice(a, body);
@@ -195,8 +196,25 @@ fn run(self: *const Subplot, script: []const u8, persist: bool) !void {
         .exited => |code| if (code != 0) return error.GnuplotFailed,
         else => return error.GnuplotFailed,
     }
+
 }
 
+pub fn dump(self: *Subplot, path: []const u8) !void {
+    const cwd = std.Io.Dir.cwd();
+
+    const file = try cwd.createFile(self.io, path, .{});
+    defer file.close(self.io);
+
+    var buffer: [4096]u8 = undefined;
+    var writter = file.writerStreaming(self.io, &buffer);
+    const w = &writter.interface;
+
+    const script = try self.build(.window);
+    defer self.allocator.free(script);
+
+    try w.writeAll(script);
+    try w.flush();
+}
 
 /// Show Figure
 /// cleans all commands, configurations and data from the figure handle
@@ -211,12 +229,12 @@ pub fn show(self: *Subplot) !void {
 /// cleans all commands, configurations and data from the figure handle
 /// @param: path [[]const u8]
 /// Supported files: png, jpg, jpeg, gif, svg, pdf, eps
-// pub fn savefig(self: *Figure, path: []const u8) !void {
-//     const script = try self.build(.{ .file = path });
-//     defer self.allocator.free(script);
-//     try self.run(script, false);
-//     self.clear();
-// }
+pub fn savefig(self: *Figure, path: []const u8) !void {
+    const script = try self.build(.{ .file = path });
+    defer self.allocator.free(script);
+    try self.run(script, false);
+    self.clear();
+}
 
 /// Clears Figure
 /// cleans all commands, configurations and data from the figure handle
@@ -224,4 +242,9 @@ pub fn clear(self: *Subplot) void {
     for (self.subplots.items) |*plot| {
         plot.clear();
     }
+}
+
+// Options
+pub fn title(self: *Subplot, t: []const u8) void {
+    self.subplot_title = t;
 }

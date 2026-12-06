@@ -17,8 +17,9 @@ pub const file_terms = [_]FileTerm{
 };
 
 pub fn fileTerm(path: []const u8) !FileTerm {
+    const ext = std.fs.path.extension(path);
     for (file_terms) |t| {
-        if (std.ascii.endsWithIgnoreCase(path, t.ext)) return t;
+        if (ext.len > 1 and std.ascii.eqlIgnoreCase(ext[1..], t.ext)) return t;
     }
     return error.UnsupportedFormat;
 }

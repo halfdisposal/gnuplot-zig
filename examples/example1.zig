@@ -17,11 +17,13 @@ pub fn main(init: std.process.Init) !void {
     const y1 = [_]f32{2.0, 3.0, 7.0, 5.0, 4.0};
     const y2 = [_]f32{4.0, 7.0, 3.0, 2.0, 8.0};
 
-    try fig.grid();
-    try fig.xlim(0.0, 6.0);
-    try fig.ylim(1.0, 9.0);
-    try fig.xlabel("x labeling with font", .{.font = "FiraCode Nerd Font Mono", .color = "#0000ff"});
-    try fig.ylabel("y", .{.fontsize = 12, .offset_x = 1, .offset_y = 1});
+    fig.grid();
+    fig.xlim(0.0, 6.0);
+    fig.ylim(1.0, 9.0);
+
+    fig.xlabel("x labeling with font", .{.font = "FiraCode Nerd Font Mono", .color = "#0000ff"});
+    fig.ylabel("y", .{.fontsize = 12, .offset_x = 1, .offset_y = 1});
+
     try fig.plot(&x, &y1, .{ 
         .color = "#4000ff", 
         .label = "Line Plot", 

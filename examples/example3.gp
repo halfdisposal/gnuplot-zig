@@ -1,6 +1,6 @@
 reset
-set terminal windows size 1024, 750 enhanced
 set datafile separator ' '
+set terminal windows size 1024, 750 enhanced
 set xlabel '{/Symbol q}' font 'FiraCode Nerd Font Mono,12' offset 0,0 textcolor rgb '#191621'
 set ylabel 'y' font 'FiraCode Nerd Font Mono,12' offset 0,0 textcolor rgb '#191621'
 set xrange [0:6]
@@ -8,7 +8,7 @@ set yrange [-1.1:1.1]
 set grid
 set title 'sin({/Symbol q}) cos({/Symbol q})'
 set title 'Hello World'
-$d0 << EOD
+$d0_0 << EOD
 0 0
 0.06283185307179587 0.06279051952931337
 0.12566370614359174 0.12533323356430426
@@ -110,7 +110,7 @@ $d0 << EOD
 6.157521601035995 -0.1253332335643038
 6.220353454107791 -0.06279051952931326
 EOD
-$d1 << EOD
+$d0_1 << EOD
 0 1
 0.06283185307179587 0.9980267284282716
 0.12566370614359174 0.9921147013144779
@@ -212,4 +212,4 @@ $d1 << EOD
 6.157521601035995 0.9921147013144779
 6.220353454107791 0.9980267284282716
 EOD
-plot $d0 using 1:2 with points ps 1 pt 7 title 'Sin', $d1 using 1:2 with lines lw 2 dt 1 title 'Cos'
+plot $d0_0 using 1:2 with points ps 1 pt 7 title 'Sin', $d0_1 using 1:2 with lines lw 2 dt 1 title 'Cos'

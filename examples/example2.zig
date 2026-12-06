@@ -10,9 +10,10 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const gpa = init.gpa;
 
-    var fig = Figure.init(io, gpa, .{.term = "windows", .width = 1024, .height = 750, .font = "FiraCode Nerd Font,12"});
+    var fig = Figure.init(io, gpa, .{.delimiter = ","});
     defer fig.deinit();
 
-    try fig.plotFile("test.csv", 1, 2, true, ",", .{});
+    try fig.plotFile("test.csv", 1, 2, true, .{});
+    try fig.dump("debug.gp");
     try fig.show();
 }
