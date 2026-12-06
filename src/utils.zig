@@ -15,9 +15,9 @@ pub fn is_string(comptime T: type) bool {
     };
 }
 
-pub fn check_type(data: anytype) bool {
+pub fn check_type(comptime T: type) bool {
     // std.debug.print("Data Info: {}\n", .{@typeInfo(@TypeOf(data))});
-    const is_valid: bool = switch (@typeInfo(@TypeOf(data))) {
+    const is_valid: bool = switch (@typeInfo(T)) {
         .array => |arr| scan: {
             if (arr.len == 0) {
                 break :scan false;
@@ -140,3 +140,12 @@ pub fn vspace(start: anytype, stop: anytype, comptime n: usize) !@Vector(n, f64)
     }
     return @as(@Vector(n, f64), arr);
 }
+
+// const Data2D = struct { x: anyopaque, y: anyopaque};
+// pub fn addData2D(allocator: std.mem.Allocator, array: *std.ArrayList(u8), data: Data2D, index: usize) !void {
+//     try array.print(allocator, "$d{d} << EOD\n", .{index});
+//     for (data.x, data.y) |xi, yi| {
+//         try array.print(allocator, "{d} {d}\n", .{ xi, yi });
+//     }
+//     try array.appendSlice(allocator, "EOD\n");
+// }

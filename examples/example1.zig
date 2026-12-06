@@ -1,6 +1,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+
 const gnuplot = @import("gnuplot_zig");
 const Figure = gnuplot.Figure;
 const Utils = gnuplot.Utils;
@@ -37,6 +38,7 @@ pub fn main(init: std.process.Init) !void {
         .pointstyle = 7, 
         .pointinterval = 1,
     });
+    try fig.dump("examples/example1.gp");
     try fig.show();
 
 }

@@ -1,4 +1,11 @@
 const std = @import("std");
+const builtin = @import("builtin");
+
+fn exampleExists(b: *std.Build, path: []const u8) bool {
+    std.Io.Dir.cwd().access(b.graph.io, path, .{}) catch return false;
+    return true;
+}
+
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -9,28 +16,39 @@ pub fn build(b: *std.Build) void {
         .target = target,
     });
 
-    const example = b.addExecutable(.{
-        .name = "example1",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("examples/example1.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "gnuplot_zig", .module = mod },
-            },
-        }),
-    });
+    const example_src = b.option([]const u8, "example", "Build Example") orelse "none";
 
-    const install = b.addInstallArtifact(example, .{});
-    const example_step = b.step("example1", "Build Example: examples/example1.zig");
-    example_step.dependOn(&install.step);
+    if (!std.mem.eql(u8, example_src, "none")) {
+        const example_path = b.fmt("examples/{s}.zig", .{example_src});
+        if (!exampleExists(b, example_path)) {
+            std.log.err("Missing Example: {s}", .{example_path});
+            std.process.exit(1);
+        }
 
-    const run_cmd = b.addRunArtifact(example);
-    run_cmd.step.dependOn(b.getInstallStep());
-    run_cmd.addPassthruArgs();
+        const example = b.addExecutable(.{
+            .name = example_src,
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(example_path),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "gnuplot_zig", .module = mod },
+                },
+            }),
+        });
 
-    const run_step = b.step("run", "Run example");
-    run_step.dependOn(&run_cmd.step);
+        const install = b.addInstallArtifact(example, .{});
+        const example_step = b.step("example", "Build Example");
+        example_step.dependOn(&install.step);
+
+        const run_cmd = b.addRunArtifact(example);
+        run_cmd.step.dependOn(b.getInstallStep());
+        run_cmd.addPassthruArgs();
+
+        const run_step = b.step("run", "Run example");
+        run_step.dependOn(&run_cmd.step);
+
+    }
 
     const mod_tests = b.addTest(.{
         .root_module = mod,

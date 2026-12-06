@@ -37,6 +37,17 @@ const gnuplot_dep = b.dependency("gnuplot_zig", .{
 exe.root_module.addImport("gnuplot", gnuplot_dep.module("gnuplot_zig"));
 ```
 
+# Building the examples
+Examples are located at [examples](./examples) 
+Build the examples by passing the example name into the Dexample option
+```bash
+zig build -Dexample=example1
+```
+Or run it directly via
+```bash
+zig build run -Dexample=example1
+```
+
 # Usage
 ## Basic Example
 All plotting involves the same syntax with only changes in the functions called.
