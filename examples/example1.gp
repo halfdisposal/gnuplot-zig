@@ -1,5 +1,6 @@
 reset
 set terminal windows size 1024, 750
+set datafile separator ' '
 set xlabel 'x labeling with font' font 'FiraCode Nerd Font Mono,14' offset 0,0 textcolor rgb '#0000ff'
 set ylabel 'y' font 'Sans,12' offset 1,1 textcolor rgb 'black'
 set xrange [0:6]

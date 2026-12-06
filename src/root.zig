@@ -2,6 +2,7 @@
 const std = @import("std");
 const Io = std.Io;
 pub const Figure = @import("figure.zig");
+pub const Subplot = @import("subplots.zig");
 // pub const Figure3D = @import("figure3d.zig");
 pub const Utils = @import("utils.zig");
 

@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const Io = std.Io;
 const Utils = @import("utils.zig");
 
@@ -11,6 +12,9 @@ const fileTerm = @import("files.zig").fileTerm;
 // figure struct for instantiating the gnuplot backend
 pub const Figure = @This();
 
+// Figure Id
+fig_id: usize = 0,
+
 // IO and Allocator
 io: Io,
 allocator: std.mem.Allocator,
@@ -21,6 +25,7 @@ height: u32,
 term: []const u8,
 gnuplot: []const u8,
 font: ?[]const u8,
+enhanced: bool,
 
 // Global Figure Options
 xmin_val: ?f64 = null,
@@ -36,6 +41,12 @@ xreverse_val: bool = false,
 yreverse_val: bool = false,
 grid_val: bool = false,
 
+subplot_title: ?[]const u8 = null,
+rows: ?usize = null,
+cols: ?usize = null,
+
+subplot_tag: bool = false,
+
 // NOTE: Dynamic Ones
 xlabel_str: ?[]u8 = null,
 ylabel_str: ?[]u8 = null,
@@ -46,14 +57,23 @@ cmds: std.ArrayList(u8) = .empty,
 clauses: std.ArrayList(u8) = .empty,
 series_count: usize = 0,
 
+fn is_subplot_mode(self: *const Figure) bool {
+    return (self.rows != null and self.cols != null);
+}
 
 // Figure Initialization Options
 pub const Options = struct {
-    width: u32 = 600,
-    height: u32 = 400,
-    term: []const u8 = "qt",
+    width: u32 = 1024,
+    height: u32 = 750,
+    term: []const u8 = switch (builtin.os.tag) {
+        .windows => "windows",
+        .linux => "qt",
+        .macos => "aqua",
+        else => "qt",
+    },
     gnuplot: []const u8 = "gnuplot",
     font: ?[]const u8 = null,
+    enhanced_font: bool = true,
 };
 
 /// Initialize The Figure Handle
@@ -74,6 +94,7 @@ pub fn init(io: Io, allocator: std.mem.Allocator, config: Options) Figure {
         .term = config.term,
         .gnuplot = config.gnuplot,
         .font = config.font,
+        .enhanced = config.enhanced_font,
 
         .io = io,
         .allocator = allocator,
@@ -94,8 +115,14 @@ pub fn deinit(self: *Figure) void {
     self.clauses.deinit(self.allocator);
     
     // Dynamic Options
-    if (self.xlabel_str) |xlab| self.allocator.free(xlab);
-    if (self.ylabel_str) |ylab| self.allocator.free(ylab);
+    if (self.xlabel_str) |xlab| {
+        self.allocator.free(xlab);
+        self.xlabel_str = null;
+    }
+    if (self.ylabel_str) |ylab| {
+        self.allocator.free(ylab);
+        self.xlabel_str = null;
+    }
     self.* = undefined;
 }
 
@@ -105,36 +132,12 @@ pub const Output = union(enum) {
     file: []const u8,
 };
 
-pub fn build(self: *const Figure, output: Output) ![]u8 {
+pub fn buildBody(self: *const Figure) ![]u8 {
     if (self.clauses.items.len == 0) return error.EmptyFigure;
 
     const a = self.allocator;
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(a);
-
-    try out.appendSlice(a, "reset\n");
-    switch (output) {
-        .window => {
-            try out.print(a, "set terminal {s} size {d}, {d}\n", .{
-                self.term,
-                self.width,
-                self.height,
-            });
-        },
-        .file => |path| {
-            const t = try fileTerm(path);
-            if (t.inches) {
-                const dpi: f32 = 100.0;
-                const w = @as(f32, @floatFromInt(self.width)) / dpi;
-                const h = @as(f32, @floatFromInt(self.height)) / dpi;
-                try out.print(a, "set terminal {s} size {d}, {d}", .{ t.term, w, h });
-            } else {
-                try out.print(a, "set terminal {s} size {d}, {d}", .{ t.term, self.width, self.height });
-            }
-            if (self.font) |f| try out.print(a, " enhanced font '{s}'\n", .{f}) else try out.appendSlice(a, "\n");
-            try out.print(a, "set output '{s}'\n", .{path});
-        },
-    }
 
     // Options
     try out.print(a, "set datafile separator '{s}'\n", .{self.datafile_sep});
@@ -166,15 +169,55 @@ pub fn build(self: *const Figure, output: Output) ![]u8 {
         try out.print(a, "set title '{s}'", .{t});
         if (self.font) |f| try out.print(a, " font '{s}'\n", .{f}) else try out.appendSlice(a, "\n");
     }
-    
+
+    // Commands
+    try out.appendSlice(a, self.cmds.items);
+
     // Data
     try out.appendSlice(a, self.data.items);
 
-    // Claus
+    // Clauses
     try out.appendSlice(a, "plot ");
     try out.appendSlice(a, self.clauses.items);
     try out.append(a, '\n');
 
+    return out.toOwnedSlice(a);
+}
+
+pub fn build(self: *const Figure, output: Output) ![]u8 {
+    const body = try self.buildBody();
+    defer self.allocator.free(body);
+
+    const a = self.allocator;
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(a);
+
+    try out.appendSlice(a, "reset\n");
+    switch (output) {
+        .window => {
+            try out.print(a, "set terminal {s} size {d}, {d}", .{
+                self.term,
+                self.width,
+                self.height,
+            });
+            if (self.enhanced) try out.appendSlice(a, " enhanced\n") else try out.appendSlice(a, "\n");
+        },
+        .file => |path| {
+            const t = try fileTerm(path);
+            if (t.inches) {
+                const dpi: f32 = 100.0;
+                const w = @as(f32, @floatFromInt(self.width)) / dpi;
+                const h = @as(f32, @floatFromInt(self.height)) / dpi;
+                try out.print(a, "set terminal {s} size {d}, {d}", .{ t.term, w, h });
+            } else {
+                try out.print(a, "set terminal {s} size {d}, {d}", .{ t.term, self.width, self.height });
+            }
+            if (self.font) |f| try out.print(a, " enhanced font '{s}'\n", .{f}) else try out.appendSlice(a, "\n");
+            try out.print(a, "set output '{s}'\n", .{path});
+        },
+    }
+
+    try out.appendSlice(a, body);
     return out.toOwnedSlice(a);
 }
 
@@ -249,8 +292,14 @@ pub fn savefig(self: *Figure, path: []const u8) !void {
 /// cleans all commands, configurations and data from the figure handle
 pub fn clear(self: *Figure) void {
     self.data.clearRetainingCapacity();
+    self.cmds.clearRetainingCapacity();
     self.clauses.clearRetainingCapacity();
     self.series_count = 0;
+}
+
+// Commands Directly
+pub fn command(self: *Figure, comptime fmt: []const u8, args: anytype) !void {
+    try self.cmds.print(self.allocator, fmt, args);
 }
 
 
@@ -391,7 +440,7 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
     const a = self.allocator;
 
     // Add Data to Figure Handle
-    try self.data.print(a, "$d{d} << EOD\n", .{id});
+    try self.data.print(a, "$d{d}{d} << EOD\n", .{self.fig_id, id});
     for (x, y) |xi, yi| {
         try self.data.print(a, "{d} {d}\n", .{ xi, yi });
     }
@@ -400,8 +449,8 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
     const style = if (option.points) "linespoints" else "lines";
 
     // Add Clauses for Line Plot
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
-    try self.clauses.print(a, "$d{d} using 1:2 with {s} lw {d} dt {d}", .{ id, style, option.linewidth, option.linetype });
+    if (self.clauses.items.len > 0 and self.subplot_tag) try self.clauses.appendSlice(a, ", ");
+    try self.clauses.print(a, "$d{d}{d} using 1:2 with {s} lw {d} dt {d}", .{ self.fig_id, id, style, option.linewidth, option.linetype });
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.points) try self.clauses.print(a, " pt {d} ps {d} pointinterval {d}", .{ option.pointstyle, option.pointsize, option.pointinterval });
     if (option.pointnumber > 0) try self.clauses.print(a, " pointnumber {d}", .{option.pointnumber});
@@ -411,6 +460,7 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
         try self.clauses.appendSlice(a, " notitle");
     }
     self.series_count += 1;
+    self.subplot_tag = true;
 }
 
 /// Line Plotting from File
@@ -437,7 +487,7 @@ pub fn plotFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize,
     const skip = if (header) "every ::1" else "";
 
     const style = if (option.points) "linespoints" else "lines";
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len > 0 and self.subplot_tag) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(
         a, 
         "'{s}' {s} using {d}:{d} with {s} lw {d} dt {d}", 
@@ -453,6 +503,94 @@ pub fn plotFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize,
     }
     self.series_count += 1;
 }
+
+// Scatter Plot
+pub const ScatterOptions = struct {
+    label: ?[]const u8 = null,
+    color: ?[]const u8 = null,
+    pointsize: f32 = 1.0,
+    pointtype: u32 = 7,
+};
+pub fn scatter(self: *Figure, x_: anytype, y_: anytype, option: ScatterOptions) !void {
+    // Checks
+    const x = if (comptime Utils.check_vector(@TypeOf(x_))) try Utils.VectorToArray(x_) else x_;
+    const y = if (comptime Utils.check_vector(@TypeOf(y_))) try Utils.VectorToArray(y_) else y_;
+    if (!Utils.check_type(@TypeOf(x)) | !Utils.check_type(@TypeOf(y))) {
+        return error.GnuplotMismatchDataType;
+    }
+    if (x.len != y.len) return error.LengthMismatch;
+
+    // ID and Allocator
+    const id = self.series_count;
+    const a = self.allocator;
+
+    // Data Handling
+    try self.data.print(a, "$d{d}{d} << EOD\n", .{self.fig_id, id});
+    for (x, y) |xi, yi| {
+        try self.data.print(a, "{d} {d}\n", .{ xi, yi });
+    }
+    try self.data.appendSlice(a, "EOD\n");
+
+    // Clauses
+    if (self.clauses.items.len > 0 and self.subplot_tag) try self.clauses.appendSlice(a, ", ");
+    try self.clauses.print(a, "$d{d}{d} using 1:2 with points ps {d} pt {d}", .{ self.fig_id, id, option.pointsize, option.pointtype });
+    if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+    if (option.label) |l| {
+        try self.clauses.print(a, " title '{s}'", .{l});
+    } else {
+        try self.clauses.appendSlice(a, " notitle");
+    }
+    self.series_count += 1;
+    self.subplot_tag = true;
+}
+pub fn scatterFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize, header: bool, delimiter: []const u8, option: ScatterOptions) !void {
+    const a = self.allocator;
+    self.datafile_sep = delimiter;
+    const skip = if (header) "every ::1" else "";
+    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    try self.clauses.print(
+        a, 
+        "'{s}' {s} using {d}:{d} with points ps {d} pt {d}", 
+        .{ path, skip, x_index, y_index, option.pointsize, option.pointtype }
+    );
+    if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
+    if (option.label) |l| {
+        try self.clauses.print(a, " title '{s}'", .{l});
+    } else {
+        try self.clauses.appendSlice(a, " notitle");
+    }
+    self.series_count += 1;
+}
+
+
+
+
+
+// Subplots
+pub const SubplotOptions = struct {
+    title: ?[]const u8 = null,
+};
+
+pub fn subplots(self: *Figure, rows: usize, cols: usize, option: SubplotOptions) void {
+    self.rows = rows;
+    self.cols = cols;
+    self.subplot_title = option.title;
+}
+
+pub fn beginSubplot(self: *Figure, row: usize, col: usize) !void {
+    if (row >= self.rows.? and col >= self.cols.?) {
+        return error.MultiplotLayoutError;
+    }
+    try self.clauses.appendSlice(self.allocator, "plot ");
+}
+pub fn endSubplot(self: *Figure) !void {
+    self.subplot_tag = false;
+    try self.clauses.appendSlice(self.allocator, "\n");
+}
+
+
+
+
 
 
 
