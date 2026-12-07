@@ -6,6 +6,7 @@ set ylabel 'sin({/Symbol q})' font 'FiraCode Nerd Font Mono,12' offset 0,0 textc
 set xrange [0:6]
 set yrange [-1.1:1.1]
 set grid
+set cbrange [*:*]
 $d0_0 << EOD
 0 0
 0.06283185307179587 0.06279051952931337
@@ -114,6 +115,7 @@ set ylabel 'cos({/Symbol q})' font 'FiraCode Nerd Font Mono,12' offset 0,0 textc
 set xrange [0:3.5]
 set yrange [-1.1:1.1]
 set grid
+set cbrange [*:*]
 $d1_0 << EOD
 0 1
 0.3141592653589793 0.9510565162951535

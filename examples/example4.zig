@@ -16,8 +16,8 @@ pub fn main(init: std.process.Init) !void {
     const f1 = try sp.subplot(0, 0);
     const f2 = try sp.subplot(0, 1);
 
-    const x = try Utils.vspace(0.0, 2 * std.math.pi, 100);
-    const xc = try Utils.vspace(0.0, std.math.pi, 10);
+    const x = Utils.vspace(0.0, 2 * std.math.pi, 100);
+    const xc = Utils.vspace(0.0, std.math.pi, 10);
     const s = @sin(x);
     const c = @cos(xc);
 

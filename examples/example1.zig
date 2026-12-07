@@ -13,7 +13,7 @@ pub fn main(init: std.process.Init) !void {
     var fig = Figure.init(io, gpa, .{.term = "windows", .width = 1024, .height = 750, .font = "FiraCode Nerd Font,12"});
     defer fig.deinit();
 
-    const x = try Utils.linspace(1.0, 6.0, 5);
+    const x = Utils.linspace(1.0, 6.0, 5);
     const y1 = [_]f32{2.0, 3.0, 7.0, 5.0, 4.0};
     const y2 = [_]f32{4.0, 7.0, 3.0, 2.0, 8.0};
 

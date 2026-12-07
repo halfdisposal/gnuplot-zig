@@ -13,7 +13,7 @@ pub fn main(init: std.process.Init) !void {
     var fig = Figure.init(io, gpa, .{});
     defer fig.deinit();
 
-    const x = try Utils.vspace(0.0, 2 * std.math.pi, 100);
+    const x = Utils.vspace(0.0, 2 * std.math.pi, 100);
     const s = @sin(x);
     const c = @cos(x);
 

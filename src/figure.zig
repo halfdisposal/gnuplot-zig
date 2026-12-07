@@ -45,6 +45,13 @@ grid_val: bool = false,
 xlabel_str: ?[]u8 = null,
 ylabel_str: ?[]u8 = null,
 
+// Image
+rgbpalette: ?[3]u32 = null,
+cbrange: ?[]u8 = null,
+colorbox: bool = false,
+cblabel: ?[]const u8 = null,
+cbrange_buf: [128]u8 = undefined,
+
 // Plotting and Data Handles
 data: std.ArrayList(u8) = .empty,
 cmds: std.ArrayList(u8) = .empty,
@@ -117,7 +124,7 @@ pub fn deinit(self: *Figure) void {
     }
     if (self.ylabel_str) |ylab| {
         self.allocator.free(ylab);
-        self.xlabel_str = null;
+        self.ylabel_str = null;
     }
     self.* = undefined;
 }
@@ -164,6 +171,11 @@ pub fn buildBody(self: *const Figure) ![]u8 {
         try out.print(a, "set title '{s}'", .{t});
         if (self.font) |f| try out.print(a, " font '{s}'\n", .{f}) else try out.appendSlice(a, "\n");
     }
+    if (self.rgbpalette) |p| try out.print(a, "set palette rgbformulae {d},{d},{d}\n", .{p[0], p[1], p[2]});
+    if (self.cbrange) |r| try out.print(a, "set cbrange {s}\n", .{r}) else try out.appendSlice(a, "set cbrange [*:*]\n");
+    if (self.cblabel) |l| try out.print(a, "set cblabel '{s}'\n", .{l});
+    if (self.colorbox) try out.print(a, "set colorbox\nunset key\nset size ratio -1\n", .{});
+
 
     // Commands
     try out.appendSlice(a, self.cmds.items);
@@ -188,7 +200,7 @@ pub fn build(self: *const Figure, output: Output) ![]u8 {
     errdefer out.deinit(a);
 
     try out.appendSlice(a, "reset\n");
-    try out.print(a, "set datafile separator '{s}'\n", .{self.datafile_sep});
+    if (!std.mem.eql(u8, self.datafile_sep, " ")) try out.print(a, "set datafile separator '{s}'\n", .{self.datafile_sep});
     switch (output) {
         .window => {
             try out.print(a, "set terminal {s} size {d}, {d}", .{
@@ -212,7 +224,6 @@ pub fn build(self: *const Figure, output: Output) ![]u8 {
             try out.print(a, "set output '{s}'\n", .{path});
         },
     }
-
     try out.appendSlice(a, body);
     return out.toOwnedSlice(a);
 }
@@ -319,9 +330,7 @@ pub fn xlabel(self: *Figure, label: []const u8, option: LabelOptions) void {
         "set xlabel '{s}' font '{s},{d}' offset {d},{d} textcolor rgb '{s}'\n", 
         .{ label, option.font, option.fontsize, option.offset_x, option.offset_y, option.color }
     ) catch |err| {
-        if (std.debug.runtime_safety) {
-            std.debug.print("xlabel: failed to build label: {s}\n", .{@errorName(err)});
-        }
+        std.log.err("failed to format xlabel: {}", .{err});
         return;
     };
 }
@@ -334,9 +343,7 @@ pub fn ylabel(self: *Figure, label: []const u8, option: LabelOptions) void {
         "set ylabel '{s}' font '{s},{d}' offset {d},{d} textcolor rgb '{s}'\n", 
         .{ label, option.font, option.fontsize, option.offset_x, option.offset_y, option.color }
     ) catch |err| {
-        if (std.debug.runtime_safety) {
-            std.debug.print("xlabel: failed to build label: {s}\n", .{@errorName(err)});
-        }
+        std.log.err("failed to format ylabel: {}", .{err});
         return;
     };
 }
@@ -433,8 +440,8 @@ pub const PlotOptions = struct {
 /// @returns error|void
 pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void {
     // Checks
-    const x = if (comptime Utils.check_vector(@TypeOf(x_))) try Utils.VectorToArray(x_) else x_;
-    const y = if (comptime Utils.check_vector(@TypeOf(y_))) try Utils.VectorToArray(y_) else y_;
+    const x = if (comptime Utils.check_vector(@TypeOf(x_))) Utils.VectorToArray(x_) else x_;
+    const y = if (comptime Utils.check_vector(@TypeOf(y_))) Utils.VectorToArray(y_) else y_;
     if (!Utils.check_type(@TypeOf(x)) | !Utils.check_type(@TypeOf(y))) {
         return error.GnuplotMismatchDataType;
     }
@@ -517,8 +524,8 @@ pub const ScatterOptions = struct {
 };
 pub fn scatter(self: *Figure, x_: anytype, y_: anytype, option: ScatterOptions) !void {
     // Checks
-    const x = if (comptime Utils.check_vector(@TypeOf(x_))) try Utils.VectorToArray(x_) else x_;
-    const y = if (comptime Utils.check_vector(@TypeOf(y_))) try Utils.VectorToArray(y_) else y_;
+    const x = if (comptime Utils.check_vector(@TypeOf(x_))) Utils.VectorToArray(x_) else x_;
+    const y = if (comptime Utils.check_vector(@TypeOf(y_))) Utils.VectorToArray(y_) else y_;
     if (!Utils.check_type(@TypeOf(x)) | !Utils.check_type(@TypeOf(y))) {
         return error.GnuplotMismatchDataType;
     }
@@ -577,7 +584,7 @@ pub const BarOptions = struct {
 
 pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
     // Checks
-    const data = if (comptime Utils.check_vector(@TypeOf(data_))) try Utils.VectorToArray(data_) else data_;
+    const data = if (comptime Utils.check_vector(@TypeOf(data_))) Utils.VectorToArray(data_) else data_;
     if (!Utils.check_type(@TypeOf(data))) {
         return error.GnuplotMismatchDataType;
     }
@@ -623,6 +630,74 @@ pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
 }
 
 
+// Image Showin
+pub const ImageConfig = struct {
+    rgbformulae: [3]u32 = [_]u32{ 33, 13, 10 },
+    cblabel: ?[]const u8 = null,
+    label: ?[]const u8 = null,
+
+    cbrangex: ?f32 = null,
+    cbrangey: ?f32 = null,
+};
+
+pub fn imshow(self: *Figure, image_: anytype, width: usize, height: usize, options: ImageConfig) !void {
+    const image = if (comptime Utils.check_vector(@TypeOf(image_))) Utils.VectorToArray(image_) else image_;
+
+    var ext: ?[]const u8 = null;
+    if (comptime Utils.is_string(@TypeOf(image))) {
+        const file = fileTerm(image) catch FileTerm{ .ext = "null", .inches = false, .term = "null" };
+        ext = file.ext;
+        if (std.mem.eql(u8, ext.?, "null")) {
+            return error.MismatchImageFileType;
+        }
+        const a = self.allocator;
+
+        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+
+
+        try self.clauses.print(a, "'{s}' binary filetype={s} with rgbimage", .{ image, ext.? });
+        if (options.label) |t| {
+            try self.clauses.print(a, " title '{s}'", .{t});
+        } else {
+            try self.clauses.appendSlice(a, " notitle");
+        }
+    } else {
+        if (!Utils.check_type(@TypeOf(image))) {
+            return error.MismatchImageDataType;
+        }
+        const id = self.series_count;
+        const a = self.allocator;
+
+        try self.data.print(a, "$d{d}_{d} << EOD\n", .{self.fig_id, id});
+        for (0..height) |y| {
+            for (0..width) |x| {
+                const index = width * y + x;
+                const value = image[index];
+                try self.data.print(a, "{d} ", .{value});
+            }
+            try self.data.print(a, "\n", .{});
+        }
+        try self.data.appendSlice(a, "EOD\n");
+        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+
+
+        try self.clauses.print(a, "$d{d}_{d} matrix with image", .{self.fig_id, id});
+        if (options.label) |t| {
+            try self.clauses.print(a, " title '{s}'", .{t});
+        } else {
+            try self.clauses.appendSlice(a, " notitle");
+        }
+
+        self.series_count += 1;
+    }
+    self.rgbpalette = [3]u32{options.rgbformulae[0], options.rgbformulae[1], options.rgbformulae[2]};
+    if (options.cbrangex) |cx| if (options.cbrangey) |cy| {
+        self.cbrange = try std.fmt.bufPrint(&self.cbrange_buf, "[{d}:{d}]", .{cx, cy});
+    };
+    self.colorbox = true;
+
+    if (options.cblabel) |l| self.cblabel = l;
+}
 
 
 

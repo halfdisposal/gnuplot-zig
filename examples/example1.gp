@@ -1,11 +1,11 @@
 reset
-set datafile separator ' '
 set terminal windows size 1024, 750 enhanced
 set xlabel 'x labeling with font' font 'FiraCode Nerd Font Mono,14' offset 0,0 textcolor rgb '#0000ff'
 set ylabel 'y' font 'Sans,12' offset 1,1 textcolor rgb 'black'
 set xrange [0:6]
 set yrange [1:9]
 set grid
+set cbrange [*:*]
 $d0_0 << EOD
 1 2
 2 3

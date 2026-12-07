@@ -95,24 +95,63 @@ pub fn check_int(comptime T: type) bool {
     };
 }
 
-pub fn check_vector(comptime v: type) bool {
-    return @typeInfo(v) == .vector;
+pub fn check_vector(comptime T: type) bool {
+    const valid = switch (@typeInfo(T)) {
+        .vector => |v| switch (@typeInfo(v.child)) {
+            .float, .int => true,
+            else => false,
+        },
+        .pointer => |p| switch (p.size) {
+            .one => switch (@typeInfo(p.child)) {
+                .vector => |v| switch (@typeInfo(v.child)) {
+                    .float, .int => true,
+                    else => false,
+                },
+                else => false,
+            },
+            else => false,
+        },
+        else => false,
+    };
+    return valid;
 }
 
-pub fn VectorToArray(v: anytype) ![@typeInfo(@TypeOf(v)).vector.len]@typeInfo(@TypeOf(v)).vector.child {
-    if (!comptime check_vector(@TypeOf(v))) {
-        return error.InvalidVectorAsArgument;
+fn VectorInfo(comptime T: type) struct { len: usize, child: type } {
+    const vec_info = switch (@typeInfo(T)) {
+        .vector => |v| v,
+        .pointer => |p| switch (p.size) {
+            .one => switch (@typeInfo(p.child)) {
+                .vector => |v| v,
+                else => @compileError("Needs @Vector or pointer to @Vector"),
+            },
+            else => @compileError("Needs single-item pointer to @Vector"),
+        },
+        else => @compileError("Needs @Vector or pointer to @Vector"),
+    };
+
+    switch (@typeInfo(vec_info.child)) {
+        .float, .int => {},
+        else => @compileError("Needs float or int vector element type"),
     }
-    const data = @typeInfo(@TypeOf(v)).vector;
-    return @as([data.len]data.child, v);
+    return .{ .len = vec_info.len, .child = vec_info.child };
 }
 
-pub fn linspace(start: anytype, stop: anytype, comptime n: usize) ![n]f64 {
+pub fn VectorToArray(v: anytype) [VectorInfo(@TypeOf(v)).len]VectorInfo(@TypeOf(v)).child {
+    const vec = switch (@typeInfo(@TypeOf(v))) {
+        .vector => v,
+        .pointer => v.*,
+        else => unreachable,
+    };
+    return vec;
+}
+
+
+pub fn linspace(start: anytype, stop: anytype, comptime n: usize) [n]f64 {
     if (!((comptime check_float(@TypeOf(start))) | (comptime check_int(@TypeOf(start))))) {
-        return error.LinspaceTypeError;
+        @compileError("@TypeOf(start) must be float or int");
     }
     if (!((comptime check_float(@TypeOf(stop))) | (comptime check_int(@TypeOf(stop))))) {
-        return error.LinspaceTypeError;
+        @compileError("@TypeOf(stop) must be float or int");
     }
     const nf: f64 = @floatFromInt(n);
     const diff: f64 = (stop - start) / nf;
@@ -124,12 +163,12 @@ pub fn linspace(start: anytype, stop: anytype, comptime n: usize) ![n]f64 {
     return arr;
 }
 
-pub fn vspace(start: anytype, stop: anytype, comptime n: usize) !@Vector(n, f64) {
+pub fn vspace(start: anytype, stop: anytype, comptime n: usize) @Vector(n, f64) {
     if (!((comptime check_float(@TypeOf(start))) | (comptime check_int(@TypeOf(start))))) {
-        return error.LinspaceTypeError;
+        @compileError("@TypeOf(start) must be float or int");
     }
     if (!((comptime check_float(@TypeOf(stop))) | (comptime check_int(@TypeOf(stop))))) {
-        return error.LinspaceTypeError;
+        @compileError("@TypeOf(stop) must be float or int");
     }
     const nf: f64 = @floatFromInt(n);
     const diff: f64 = (stop - start) / nf;
@@ -141,11 +180,3 @@ pub fn vspace(start: anytype, stop: anytype, comptime n: usize) !@Vector(n, f64)
     return @as(@Vector(n, f64), arr);
 }
 
-// const Data2D = struct { x: anyopaque, y: anyopaque};
-// pub fn addData2D(allocator: std.mem.Allocator, array: *std.ArrayList(u8), data: Data2D, index: usize) !void {
-//     try array.print(allocator, "$d{d} << EOD\n", .{index});
-//     for (data.x, data.y) |xi, yi| {
-//         try array.print(allocator, "{d} {d}\n", .{ xi, yi });
-//     }
-//     try array.appendSlice(allocator, "EOD\n");
-// }

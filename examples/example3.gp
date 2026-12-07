@@ -1,5 +1,4 @@
 reset
-set datafile separator ' '
 set terminal windows size 1024, 750 enhanced
 set xlabel '{/Symbol q}' font 'FiraCode Nerd Font Mono,12' offset 0,0 textcolor rgb '#191621'
 set ylabel 'y' font 'FiraCode Nerd Font Mono,12' offset 0,0 textcolor rgb '#191621'
@@ -7,6 +6,7 @@ set xrange [0:6]
 set yrange [-1.1:1.1]
 set grid
 set title 'sin({/Symbol q}) cos({/Symbol q})'
+set cbrange [*:*]
 set title 'Hello World'
 $d0_0 << EOD
 0 0
