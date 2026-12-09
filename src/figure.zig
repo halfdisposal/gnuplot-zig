@@ -52,6 +52,9 @@ colorbox: bool = false,
 cblabel: ?[]const u8 = null,
 cbrange_buf: [128]u8 = undefined,
 
+// Bar
+ticks: ?[]const []const u8 = null,
+
 // Plotting and Data Handles
 data: std.ArrayList(u8) = .empty,
 cmds: std.ArrayList(u8) = .empty,
@@ -182,6 +185,16 @@ pub fn buildBody(self: *const Figure) ![]u8 {
 
     // Data
     try out.appendSlice(a, self.data.items);
+
+    // Ticks
+    if (self.ticks) |ticks| {
+        try out.appendSlice(a, "set xtics(");
+        for (1..(ticks.len + 1), ticks) |i, t| {
+            try out.print(a, "'{s}' {d}", .{ t, i });
+            if (i != ticks.len) try out.appendSlice(a, ",");
+        }
+        try out.appendSlice(a, ")\n");
+    }
 
     // Clauses
     try out.appendSlice(a, "plot ");
@@ -609,14 +622,10 @@ pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
     } else {
         try self.clauses.appendSlice(a, " notitle");
     }
-    if (option.ticks) |ticks| {
-        try self.cmds.appendSlice(a, "set xtics(");
-        for (1..(ticks.len + 1), ticks) |i, t| {
-            try self.cmds.print(a, "'{s}' {d}", .{ t, i });
-            if (i != ticks.len) try self.cmds.appendSlice(a, ",");
-        }
-        try self.cmds.appendSlice(a, ")\n");
-    }
+
+    // TODO:
+    // Currently Straight-up passing via cmds
+    // Need to figure out if its needed
     try self.cmds.appendSlice(a, "set style data boxes\n");
     try self.cmds.print(a, "set boxwidth {d}\n", .{option.boxwidth});
     try self.cmds.print(a, "set style fill solid {d} ", .{option.alpha});

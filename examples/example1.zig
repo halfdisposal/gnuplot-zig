@@ -40,6 +40,7 @@ pub fn main(init: std.process.Init) !void {
         .pointstyle = 7, 
         .pointinterval = 1,
     });
+    try fig.bar(&y2, .{});
     try fig.dump("examples/example1.gp");
     try fig.show();
 

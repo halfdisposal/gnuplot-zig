@@ -7,20 +7,16 @@
 *I just love exploring languages and their ecosystem, particularly in numerical analysis and simulations, yeah its a wierd enough reason. But exploring zig I couldn't find a gnuplot wapper with api I like, so as a dev should do, I made one... The api is similar to matplotlib from Python. Although technically this packages is just a wrapper to convert the passed arrays and options into the command strings, but it does its job. Doesn't have much here as it is pretty simple to use. The below example demonstrate the features*
 
 > [!WARNING]
-> This is a highly personalized project and is in its early development stage. 
+> This is a highly personalized project and is in its early development stage to make it production ready.  
 > Thus it is likely to be very unoptimized. 
 > Although the API may not likely change much (mainly from introducing new options and plot types), the backend process calls may to make it more optimized.
 > The package is currently going breaking changes. Please refer to commit `#d096a21` for the last stable version.
 
 ---
 
-> [!WARNING]
-> Only 2D line, bar and scatter plots are currently implemented, and the API may change as Zig 0.18 evolves.  
-> Vectors as argument are supported (only f64 typed). 
-> Couldn't figure out how to pass the vectors as references to the functions.
 
 > [!NOTE]
-> Image Showing Is Now Supported. 
+> 3D Plotting is still experimental.
 
 
 
@@ -38,6 +34,8 @@ const gnuplot_dep = b.dependency("gnuplot_zig", .{
 exe.root_module.addImport("gnuplot", gnuplot_dep.module("gnuplot_zig"));
 ```
 
+
+
 # Building the examples
 Examples are located at [examples](./examples) 
 Build the examples by passing the example name into the Dexample option
@@ -49,35 +47,62 @@ Or run it directly via
 zig build run -Dexample=example1
 ```
 
+
+
+
 # Usage
-## Basic Example
+## Showcase
 All plotting involves the same syntax with only changes in the functions called.
+
 ```zig
 const std = @import("std");
-const gnuplot = @import("gnuplot");
 const Io = std.Io;
 
+const gnuplot = @import("gnuplot_zig");
 const Figure = gnuplot.Figure;
+const Utils = gnuplot.Utils;
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const gpa = init.gpa;
 
-    var fig = Figure.init(io, gpa, .{.term = "windows", .width = 1024, .height = 750});
+    var fig = Figure.init(io, gpa, .{.term = "windows", .width = 1024, .height = 750, .font = "FiraCode Nerd Font,12"});
     defer fig.deinit();
 
-    const x = [_]i32{1, 2, 3, 4, 5};
-    const y1 = [_]i32{1, 2, 3, 4, 5};
-    const y2: @Vector(5, f64) = .{1.0, 2.0, 3.0, 4.0, 5.0}; // Only supported for f64
-    try fig.xlabel("x", .{});
-    try fig.ylabel("y", .{});
-    try fig.grid();
-    try fig.plot(&x, &y1, .{.label = "line - array"});
-    try fig.scatter(&x, &y1, .{.label = "points - array", .color = "red"});
-    try fig.bar(y2, .{.label = "bar - vector"});
+    const x = Utils.linspace(1.0, 6.0, 5);
+    const y1 = [_]f32{2.0, 3.0, 7.0, 5.0, 4.0};
+    const y2 = [_]f32{4.0, 7.0, 3.0, 2.0, 8.0};
+
+    fig.grid();
+    fig.xlim(0.0, 6.0);
+    fig.ylim(1.0, 9.0);
+
+    fig.xlabel("x labeling with font", .{.font = "FiraCode Nerd Font Mono", .color = "#0000ff"});
+    fig.ylabel("y", .{.fontsize = 12, .offset_x = 1, .offset_y = 1});
+
+    try fig.plot(&x, &y1, .{ 
+        .color = "#4000ff", 
+        .label = "Line Plot", 
+        .linetype = 3, 
+        .linewidth = 3
+    });
+    try fig.plot(&x, &y2, .{
+        .color = "#ff0040", 
+        .label = "Line Plot", 
+        .linetype = 2, 
+        .linewidth = 3, 
+        .points = true, 
+        .pointsize = 1, 
+        .pointstyle = 7, 
+        .pointinterval = 1,
+    });
+    try fig.dump("examples/example1.gp");
     try fig.show();
 }
 ```
+
+![Showcase](examples/example1.png)
+
 
 ## Gnuplot not on path
 If gnuplot is not on path, supply the path via the `.gnuplot` option in initializing the Figure
@@ -93,6 +118,9 @@ If gnuplot is not on path, supply the path via the `.gnuplot` option in initiali
 ```zig
 try fig = Figure.init(io, gpa, .{.term = "qt", .width = 1024, .height = 750, .gnuplot = "gnuplot"});
 ```
+
+
+
 
 ## Line Plot
 
@@ -113,6 +141,9 @@ try fig.plot(&x, &y, .{.label = "line 1", .color = "red", .linewidth = 1.0, .lin
 ```
 
 
+
+
+
 ## Scatter Plot
 
 | Option | Functionality |
@@ -125,6 +156,9 @@ try fig.plot(&x, &y, .{.label = "line 1", .color = "red", .linewidth = 1.0, .lin
 ```zig
 try fig.scatter(&x, &y, .{.label = "points", .color = "red", .pointsize = 1.5, .pointstyle = 7});
 ```
+
+
+
 
 ## Bar Plot
 
@@ -142,14 +176,21 @@ try fig.bar(&data, .{.label = "bar", .color = "red", .boxwidth = 0.5, .alpha = 0
 ```
 
 
-## Vector Simd Input
 
+
+
+
+## Vector Simd Input
+Supports Simd input
 ```zig
 const x: @Vector(100, f64) = gnuplot.vspace(0.0, 6.28, 100);
-const y: @Vector(100, f64) = @sin(x);
+const y: @Vector(100, f32) = @sin(x);
 try fig.plot(x, y, .{.label = "line 1"});
-}
+try fig.plot(&x, &y, .{.label = "line 1"});
 ```
+
+
+
 
 ## Image Showing
 | Option | Functionality |
@@ -164,28 +205,52 @@ try fig.imshow(&image, 64, 64, .{.title = "Image", .rgbformulae = .{33, 10, 10},
 try fig.imshow("image.png", .{});
 ```
 
+
+
+## Subplots
+Setting up subplots is simply easy. Setup the subplot handler
+```zig
+var sp = Subplot.init(io, gpa, 1, 2, .{});
+defer sp.deinit();
+```
+The subplot handler provides handles to individual figures, where all figure operations are available, subjected to the bound checks by the rows and cols.
+```zig
+const f1 = try sp.subplot(0, 0);
+const f2 = try sp.subplot(0, 1);
+```
+
+Notice, you don't need to call `f1.deinit()` or `f2.deinit()`, the subplot handler handles it in `sp.deinit()`. All now left is using the figure handles for plotting
+```zig
+try f1.plot(x, y, .{});
+...
+...
+try sp.show();
+```
+
+
 ## Utils
 ```zig
-const t = try gnuplot.linspace(0.0, 1.0, 1000); // Only takes f64
-const v: @Vector(1000, f64) = try gnuplot.vspace(0.0, 1.0, 1000); // Only takes f64
+const t = try gnuplot.linspace(0.0, 1.0, 1000);
+const v: @Vector(1000, f64) = try gnuplot.vspace(0.0, 1.0, 1000);
 
 ```
 
-## Showcase
-![gnuplot-zig example plot](fig.png)
 
-Each plot command is accompanied by a struct with options for the plot. Currently only 2D line and scatter plot are supported.
-**Saving To File**
+
+## Saving a Figure
 ```zig
 try fig.savefig("file.png");
 ```
 Supported Files `png, jpg, jpeg, svg, pdf, gif, eps`
 
+
+
+
 # Features
 - **Lazy Evaluation**: No Commands (gnuplot side) is evaluated unless `fig.show()` or `fig.savefig(...)` is called.
 
 # TODO
-- [ ] Subplots
+- [x] Subplots
 - [ ] 3D Plotting
 - [ ] Animation
 
