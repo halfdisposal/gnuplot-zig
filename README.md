@@ -21,6 +21,8 @@
 
 
 # Installation
+This package requires gnuplot to be installed, either in system or portable. For portable installations, refer to [Gnuplot not on path](#gnuplot-not-on-path)
+
 Fetch the repo
 ```bash
 zig fetch --save git+https://github.com/halfdisposal/gnuplot-zig.git#HEAD
@@ -37,7 +39,8 @@ exe.root_module.addImport("gnuplot", gnuplot_dep.module("gnuplot_zig"));
 
 
 # Building the examples
-Examples are located at [examples](./examples) 
+Refer to the [examples](./examples) for code examples and library usage.
+
 Build the examples by passing the example name into the Dexample option
 ```bash
 zig build -Dexample=example1
@@ -96,6 +99,7 @@ pub fn main(init: std.process.Init) !void {
         .pointstyle = 7, 
         .pointinterval = 1,
     });
+    try fig.bar(&y2, .{});
     try fig.dump("examples/example1.gp");
     try fig.show();
 }
@@ -119,7 +123,11 @@ If gnuplot is not on path, supply the path via the `.gnuplot` option in initiali
 try fig = Figure.init(io, gpa, .{.term = "qt", .width = 1024, .height = 750, .gnuplot = "gnuplot"});
 ```
 
-
+## Get Gnuplot Script
+```zig
+try fig.dump("script.gp");
+```
+> [!NOTE] To be called before show.
 
 
 ## Line Plot

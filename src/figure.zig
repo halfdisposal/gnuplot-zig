@@ -139,7 +139,7 @@ pub const Output = union(enum) {
 };
 
 pub fn buildBody(self: *const Figure) ![]u8 {
-    if (self.clauses.items.len == 0) return error.EmptyFigure;
+    if (self.clauses.items.len == 0 and self.cmds.items.len == 0) return error.EmptyFigure;
 
     const a = self.allocator;
     var out: std.ArrayList(u8) = .empty;
@@ -197,7 +197,7 @@ pub fn buildBody(self: *const Figure) ![]u8 {
     }
 
     // Clauses
-    try out.appendSlice(a, "plot ");
+    // try out.appendSlice(a, "plot ");
     try out.appendSlice(a, self.clauses.items);
     try out.append(a, '\n');
 
@@ -455,7 +455,7 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
     // Checks
     const x = if (comptime Utils.check_vector(@TypeOf(x_))) Utils.VectorToArray(x_) else x_;
     const y = if (comptime Utils.check_vector(@TypeOf(y_))) Utils.VectorToArray(y_) else y_;
-    if (!Utils.check_type(@TypeOf(x)) | !Utils.check_type(@TypeOf(y))) {
+    if (!(comptime Utils.check_type(@TypeOf(x))) | !(comptime Utils.check_type(@TypeOf(y)))) {
         return error.GnuplotMismatchDataType;
     }
     if (x.len != y.len) return error.LengthMismatch;
@@ -475,7 +475,8 @@ pub fn plot(self: *Figure, x_: anytype, y_: anytype, option: PlotOptions) !void 
     const style = if (option.points) "linespoints" else "lines";
 
     // Add Clauses for Line Plot
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d}_{d} using 1:2 with {s} lw {d} dt {d}", .{ self.fig_id, id, style, option.linewidth, option.linetype });
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.points) try self.clauses.print(a, " pt {d} ps {d} pointinterval {d}", .{ option.pointstyle, option.pointsize, option.pointinterval });
@@ -511,7 +512,8 @@ pub fn plotFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize,
     const skip = if (header) "every ::1" else "";
 
     const style = if (option.points) "linespoints" else "lines";
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(
         a, 
         "'{s}' {s} using {d}:{d} with {s} lw {d} dt {d}", 
@@ -539,7 +541,7 @@ pub fn scatter(self: *Figure, x_: anytype, y_: anytype, option: ScatterOptions) 
     // Checks
     const x = if (comptime Utils.check_vector(@TypeOf(x_))) Utils.VectorToArray(x_) else x_;
     const y = if (comptime Utils.check_vector(@TypeOf(y_))) Utils.VectorToArray(y_) else y_;
-    if (!Utils.check_type(@TypeOf(x)) | !Utils.check_type(@TypeOf(y))) {
+    if (!(comptime Utils.check_type(@TypeOf(x))) | !(comptime Utils.check_type(@TypeOf(y)))) {
         return error.GnuplotMismatchDataType;
     }
     if (x.len != y.len) return error.LengthMismatch;
@@ -556,7 +558,8 @@ pub fn scatter(self: *Figure, x_: anytype, y_: anytype, option: ScatterOptions) 
     try self.data.appendSlice(a, "EOD\n");
 
     // Clauses
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d}_{d} using 1:2 with points ps {d} pt {d}", .{ self.fig_id, id, option.pointsize, option.pointtype });
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.label) |l| {
@@ -569,7 +572,8 @@ pub fn scatter(self: *Figure, x_: anytype, y_: anytype, option: ScatterOptions) 
 pub fn scatterFile(self: *Figure, path: []const u8, x_index: usize, y_index: usize, header: bool, option: ScatterOptions) !void {
     const a = self.allocator;
     const skip = if (header) "every ::1" else "";
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(
         a, 
         "'{s}' {s} using {d}:{d} with points ps {d} pt {d}", 
@@ -598,7 +602,7 @@ pub const BarOptions = struct {
 pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
     // Checks
     const data = if (comptime Utils.check_vector(@TypeOf(data_))) Utils.VectorToArray(data_) else data_;
-    if (!Utils.check_type(@TypeOf(data))) {
+    if (comptime !Utils.check_type(@TypeOf(data))) {
         return error.GnuplotMismatchDataType;
     }
 
@@ -614,7 +618,8 @@ pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
     try self.data.appendSlice(a, "EOD\n");
 
     // Clauses
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d} using 1:2 with boxes", .{id});
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.label) |l| {
@@ -626,6 +631,7 @@ pub fn bar(self: *Figure, data_: anytype, option: BarOptions) !void {
     // TODO:
     // Currently Straight-up passing via cmds
     // Need to figure out if its needed
+    self.ticks = option.ticks;
     try self.cmds.appendSlice(a, "set style data boxes\n");
     try self.cmds.print(a, "set boxwidth {d}\n", .{option.boxwidth});
     try self.cmds.print(a, "set style fill solid {d} ", .{option.alpha});
@@ -661,7 +667,8 @@ pub fn imshow(self: *Figure, image_: anytype, width: usize, height: usize, optio
         }
         const a = self.allocator;
 
-        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+        if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+        if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
 
 
         try self.clauses.print(a, "'{s}' binary filetype={s} with rgbimage", .{ image, ext.? });
@@ -671,7 +678,7 @@ pub fn imshow(self: *Figure, image_: anytype, width: usize, height: usize, optio
             try self.clauses.appendSlice(a, " notitle");
         }
     } else {
-        if (!Utils.check_type(@TypeOf(image))) {
+        if (!(comptime Utils.check_type(@TypeOf(image)))) {
             return error.MismatchImageDataType;
         }
         const id = self.series_count;
@@ -687,7 +694,8 @@ pub fn imshow(self: *Figure, image_: anytype, width: usize, height: usize, optio
             try self.data.print(a, "\n", .{});
         }
         try self.data.appendSlice(a, "EOD\n");
-        if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+        if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "plot ");
+        if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
 
 
         try self.clauses.print(a, "$d{d}_{d} matrix with image", .{self.fig_id, id});

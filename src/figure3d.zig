@@ -47,6 +47,10 @@ xlabel_str: ?[]u8 = null,
 ylabel_str: ?[]u8 = null,
 zlabel_str: ?[]u8 = null,
 
+
+// Bar
+ticks: ?[]const []const u8 = null,
+
 // Plotting and Data Handles
 data: std.ArrayList(u8) = .empty,
 cmds: std.ArrayList(u8) = .empty,
@@ -218,6 +222,16 @@ pub fn buildBody(self: *const Figure3D) ![]u8 {
         try out.appendSlice(a, "set hidden3d\n");
     } else {
         try out.appendSlice(a, "unset hidden3d\n");
+    }
+
+    // Ticks
+    if (self.ticks) |ticks| {
+        try out.appendSlice(a, "set xtics(");
+        for (1..(ticks.len + 1), ticks) |i, t| {
+            try out.print(a, "'{s}' {d}", .{ t, i });
+            if (i != ticks.len) try out.appendSlice(a, ",");
+        }
+        try out.appendSlice(a, ")\n");
     }
 
     // Clauses
@@ -540,7 +554,8 @@ pub fn plot(self: *Figure3D, x_: anytype, y_: anytype, z_: anytype, option: Plot
     const style = if (option.points) "linespoints" else "lines";
 
     // Add Clauses for Line Plot
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "splot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d} using 1:2:3 with {s} lw {d} dt {d}", .{ id, style, option.linewidth, option.linetype });
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.points) try self.clauses.print(a, " pt {d} ps {d} pointinterval {d}", .{ option.pointstyle, option.pointsize, option.pointinterval });
@@ -582,7 +597,8 @@ pub fn bar(self: *Figure3D, data_: anytype, option: BarOptions) !void {
     try self.data.appendSlice(a, "EOD\n");
 
     // Clauses
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "splot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d} using 1:2 with boxes", .{id});
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.label) |l| {
@@ -639,7 +655,8 @@ pub fn scatter(self: *Figure3D, x_: anytype, y_: anytype, z_: anytype, option: S
     try self.data.appendSlice(a, "EOD\n");
 
     // Clauses
-    if (self.clauses.items.len > 0) try self.clauses.appendSlice(a, ", ");
+    if (self.clauses.items.len == 0) try self.clauses.appendSlice(a, "splot ");
+    if (self.clauses.items.len > 5) try self.clauses.appendSlice(a, ", ");
     try self.clauses.print(a, "$d{d} using 1:2:3 with points ps {d} pt {d}", .{ id, option.pointsize, option.pointtype });
     if (option.color) |c| try self.clauses.print(a, " lc rgb '{s}'", .{c});
     if (option.label) |l| {

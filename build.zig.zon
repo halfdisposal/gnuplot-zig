@@ -1,6 +1,6 @@
 .{
     .name = .gnuplot_zig,
-    .version = "0.0.1",
+    .version = "0.1.0-alpha",
     .fingerprint = 0xdf251ae8fde5f3bb, // Changing this has security and trust implications.
     .minimum_zig_version = "0.17.1",
     .dependencies = .{

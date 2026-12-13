@@ -2,3 +2,4 @@
 /zig-out/
 **.bak
 /nvimsettings.json
+/debug.gp
